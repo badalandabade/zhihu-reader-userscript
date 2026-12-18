@@ -1,8 +1,8 @@
 // ==UserScript==
 // @name         知乎清爽阅读增强
 // @namespace    zhihu-reader.local
-// @version      2.1.0
-// @description  知乎清爽阅读：只留问答主体，隐藏左右侧栏与消息/私信；顶栏保留关注/推荐/热榜/搜索/头像；隐藏「分享此刻的想法」；5 类页面宽度（默认 1000px）、6 类字号、行高、图片/视频尺寸；护眼背景色；点击旁边空白收起回答和评论；评论不弹窗直接在下方展开（可隐藏回复输入框、隐藏评论区外框线、与回答无缝衔接成一体）；可单独隐藏赞同/反对/收藏/喜欢按钮；推荐页卡片美化 + 问答/文章/视频标签；标题/内容关键词、低赞、匿名/虚构/电子书/盐选屏蔽；不感兴趣按钮+记录+自动调接口；知乎/本地黑名单、标签选择、替换为*、导入导出合并；回答内链接直达；悬停浅蓝聚焦框；自定义背景图片（本地/链接、自动取色渐变、不透明度/遮罩/卡片透明度/模糊可调）。
+// @version      2.2.0
+// @description  知乎清爽阅读：只留问答主体，隐藏左右侧栏与消息/私信；顶栏保留关注/推荐/热榜/搜索/头像；隐藏「分享此刻的想法」；5 类页面宽度（默认 1000px）、6 类字号、行高、图片/视频尺寸；护眼背景色；点击旁边空白收起回答和评论；评论不弹窗直接在下方展开（可隐藏回复输入框、隐藏评论区外框线、与回答无缝衔接成一体）；可单独隐藏操作栏各按钮：赞同/反对/评论/收藏/喜欢/感谢/AI 闪光/分享/更多/收起/其他；推荐页卡片美化 + 问答/文章/视频标签；标题/内容关键词、低赞、匿名/虚构/电子书/盐选屏蔽；不感兴趣按钮+记录+自动调接口；知乎/本地黑名单、标签选择、替换为*、导入导出合并；回答内链接直达；悬停浅蓝聚焦框；自定义背景图片（本地/链接、自动取色渐变、不透明度/遮罩/卡片透明度/模糊可调）。
 // @author       WorkBuddy
 // @match        *://www.zhihu.com/*
 // @match        *://zhuanlan.zhihu.com/*
@@ -66,7 +66,10 @@
     hideReplyBox: true,        // 隐藏评论区的回复输入框（「理性发言，友善互动」）
     hideCommentFrame: false,   // 隐藏内嵌评论区外框线（边框 / 阴影 / 轮廓）
     mergeComments: true,       // 评论与问答内容无缝衔接，视觉上形成一个整体
-    actionHide: { vote: false, downvote: false, collect: false, like: false }, // 单独隐藏：赞同 / 反对 / 收藏 / 喜欢
+    actionHide: {
+      vote: false, downvote: false, comment: false, collect: false, like: false,
+      thank: false, share: false, more: false, collapse: false, moreMenu: false, other: false
+    }, // 单独隐藏操作栏各按钮：赞同 / 反对 / 评论 / 收藏 / 喜欢 / 感谢✨ / 分享 / 知乎更多 / 收起 / 脚本更多菜单 / 其他
     directLinks: true,         // 回答内链接直达
     // 字号 / 尺寸
     fonts: { listTitle: 18, listContent: 16, answerTitle: 18, answerContent: 16, articleTitle: 26, articleContent: 16, lineHeight: 1.75 },
@@ -1022,10 +1025,14 @@
       ].join('\n'));
     }
 
-    /* ---- 操作栏：单独隐藏 赞同 / 反对 / 收藏 / 喜欢 ---- */
+    /* ---- 操作栏：单独隐藏 赞同 / 反对 / 评论 / 收藏 / 喜欢 / 感谢✨ / 分享 / 更多 / 收起 / 其他 ---- */
     (function () {
       var ah = c.actionHide || {};
-      var defs = [['vote', 'up'], ['downvote', 'down'], ['collect', 'collect'], ['like', 'like']];
+      var defs = [
+        ['vote', 'up'], ['downvote', 'down'], ['comment', 'comment'], ['collect', 'collect'],
+        ['like', 'like'], ['thank', 'thank'], ['share', 'share'], ['more', 'more'],
+        ['collapse', 'collapse'], ['other', 'other']
+      ];
       var parts = [];
       defs.forEach(function (d) {
         if (!ah[d[0]]) return;
@@ -1037,6 +1044,7 @@
         parts.push('html.zh-ios-actions.' + f + ' .RichContent-actions .' + k);
       });
       if (parts.length) css.push(parts.join(',') + '{display:none !important;}');
+      if (ah.moreMenu) css.push('html.zh-act-hide-more-menu .zh-more-wrap{display:none !important;}');
     })();
 
     /* ---- 字号 ---- */
@@ -1625,28 +1633,74 @@
     if (clone.textContent !== txt) clone.textContent = txt;
   }
 
-  // 给操作栏按钮打标记，便于「单独隐藏赞同 / 反对 / 收藏 / 喜欢」；评论、收起等按钮不受影响
+  // 操作栏按钮分类：赞同 / 反对 / 评论 / 收藏 / 喜欢 / 感谢✨ / 分享 / 知乎更多 / 收起 / 其他
+  var ACT_KINDS = ['up', 'down', 'comment', 'collect', 'like', 'thank', 'share', 'more', 'collapse', 'other'];
+  function clearActionClasses(el) {
+    if (!el || !el.classList) return;
+    for (var i = 0; i < ACT_KINDS.length; i++) el.classList.remove('zh-act-' + ACT_KINDS[i]);
+  }
+
+  // 标记不在操作栏里的原生「收起」按钮（长回答底部等）
+  function markCollapseButtons(scope) {
+    var list = $$('[data-zop-retract-question], button, [role="button"]', scope || document);
+    for (var i = 0; i < list.length; i++) {
+      var el = list[i];
+      if (!el || el.nodeType !== 1) continue;
+      if (el.closest('.zh-more-wrap, .zh-more-menu, #zh-panel-mask, #zh-tag-mask, .zh-docked-modal, .Comments-container, .CommentListModal, .Modal-wrapper')) continue;
+      var isRetract = !!(el.matches && el.matches('[data-zop-retract-question]'));
+      var tx = normBtnText(el);
+      if (!isRetract && tx !== '收起' && tx !== '收起回答' && tx !== '收起全文') continue;
+      if (!isRetract && !isRetractBtn(el)) continue;
+      if (isRetract && el.querySelector && el.querySelector('.RichText, .RichContent-inner')) continue;
+      el.classList.add('zh-act-collapse');
+      var p = el.parentElement;
+      if (p && p !== el && /^(DIV|SPAN)$/.test(p.tagName) && p.querySelectorAll('button, a, [role="button"]').length === 1) p.classList.add('zh-act-collapse');
+    }
+  }
+
+  // 给操作栏按钮打标记，便于「单独隐藏各按钮」；评论、收起、分享、时间等都能独立控制
   function markActionButtons(root) {
-    var bars = $$('.ContentItem-actions, .RichContent-actions, .QuestionHeaderActions', root || document);
+    var scope = root || document;
+    var bars = $$('.ContentItem-actions, .RichContent-actions, .QuestionHeaderActions', scope);
     for (var i = 0; i < bars.length; i++) {
       var bar = bars[i];
       if (bar.closest('#zh-panel-mask, #zh-tag-mask, .zh-docked-modal, .Comments-container, .CommentListModal, .Modal-wrapper')) continue;
+      var isHeaderBar = !!(bar.matches && bar.matches('.QuestionHeaderActions'));
       var btns = $$('button, a, [role="button"], .Button', bar);
       for (var j = 0; j < btns.length; j++) {
         var b = btns[j];
         if (b.closest('.zh-more-wrap, .zh-more-menu')) continue;
-        b.classList.remove('zh-act-up', 'zh-act-down', 'zh-act-collect', 'zh-act-like');
+        if (b.classList.contains('zh-block-author-btn') || b.classList.contains('zh-uninterest-btn') || b.classList.contains('zh-more-btn')) continue;
+        clearActionClasses(b);
+        var pOld = b.parentElement;
+        if (pOld && pOld !== bar && /^(DIV|SPAN)$/.test(pOld.tagName) && pOld.querySelectorAll('button, a, [role="button"]').length === 1) clearActionClasses(pOld);
+
         var txt = normBtnText(b);
-        var cls = String(b.className || '') + ' ' + String(b.getAttribute('aria-label') || '') + ' ' + String(b.getAttribute('title') || '');
+        var rawTxt = String(b.textContent || '').replace(/\s+/g, ' ').trim();
+        var attrs = [b.getAttribute('aria-label'), b.getAttribute('title'), b.getAttribute('data-testid'), b.getAttribute('name'), b.getAttribute('id')].join(' ');
+        var cls = String(b.className || '') + ' ' + attrs;
         var iconCls = '';
-        var ic = b.querySelector('svg, [class*="Zi--"], [class*="ZDI--"]');
-        if (ic) iconCls = String(ic.getAttribute('class') || '') + ' ' + String(ic.getAttribute('data-icon') || '');
+        var icons = $$('svg, [class*="Zi--"], [class*="ZDI--"], [class*="Icon"], i', b);
+        for (var k = 0; k < icons.length; k++) {
+          var ic = icons[k];
+          iconCls += ' ' + String(ic.getAttribute('class') || '') + ' ' + String(ic.getAttribute('data-icon') || '') + ' ' + String(ic.getAttribute('aria-label') || '') + ' ' + String(ic.getAttribute('title') || '');
+        }
+        var uses = $$('use', b);
+        for (var u = 0; u < uses.length; u++) iconCls += ' ' + (uses[u].getAttribute('href') || '') + ' ' + (uses[u].getAttribute('xlink:href') || '');
+        var hay = txt + ' ' + rawTxt + ' ' + cls + ' ' + iconCls;
         var kind = '';
-        if (/VoteButton--up/.test(cls) || /赞同/.test(txt) || (/VoteButton/.test(cls) && /赞/.test(cls))) kind = 'up';
+        if (/VoteButton--up/.test(cls) || /赞同/.test(txt)) kind = 'up';
         else if (/VoteButton--down/.test(cls) || /反对|^踩/.test(txt)) kind = 'down';
-        else if (/收藏/i.test(txt) || /Collect|Collection/i.test(cls) || /Star|Collection|Bookmark/i.test(iconCls)) kind = 'collect';
-        else if (/喜欢|点赞|Like/i.test(txt + ' ' + cls) || /Heart|Like|ThumbUp/i.test(iconCls)) kind = 'like';
+        else if (/^(收起|收起回答|收起全文)$/.test(txt)) kind = 'collapse';
+        else if (/评论|Comment/i.test(hay)) kind = 'comment';
+        else if (/收藏/i.test(txt) || /Collect|Collection|Bookmark/i.test(cls + ' ' + iconCls) || /Star/i.test(iconCls)) kind = 'collect';
+        else if (/喜欢|点赞|Like/i.test(txt + ' ' + cls) || /Heart|ThumbUp|Like/i.test(iconCls)) kind = 'like';
+        else if (/感谢|赞赏|打赏|Thank/i.test(hay) || /Sparkle|Magic|(^|[^a-z])AI([^a-z]|$)/i.test(cls + ' ' + iconCls)) kind = 'thank';
+        else if (/分享|Share/i.test(hay)) kind = 'share';
+        else if (/更多/.test(txt + ' ' + attrs) || /^(…|\.\.\.|⋯|···)$/.test(rawTxt) || /More|Ellipsis|Dots|MoreMenu/i.test(cls + ' ' + iconCls)) kind = 'more';
+        else if (!isHeaderBar) kind = 'other';
         if (!kind) continue;
+
         var kcls = 'zh-act-' + kind;
         b.classList.add(kcls);
         // 若按钮被单独的 div/span 包了一层，一并标记以隐藏整格
@@ -1654,6 +1708,7 @@
         if (p && p !== bar && /^(DIV|SPAN)$/.test(p.tagName) && p.querySelectorAll('button, a, [role="button"]').length === 1) p.classList.add(kcls);
       }
     }
+    markCollapseButtons(scope);
   }
 
   function handleNotInterested(root, ci, info) {
@@ -1886,6 +1941,8 @@
   function isRendered(el) {
     if (!el || !el.isConnected) return false;
     try {
+      // 被脚本隐藏的「收起」按钮仍在 DOM 中，可被原生 click 触发（隐藏后仍支持点空白收起）
+      if (el.classList && el.classList.contains('zh-act-collapse') && document.documentElement.classList.contains('zh-act-hide-collapse')) return true;
       var cs = getComputedStyle(el);
       if (cs.display === 'none' || cs.visibility === 'hidden' || parseFloat(cs.opacity || '1') === 0) return false;
       var r = el.getBoundingClientRect();
@@ -2814,10 +2871,17 @@
         cbRow('flatActions', '去掉操作栏外框，融入问答卡片', '去掉赞同 / 评论 / 收藏这一行外面的长条边框、底色和阴影，贴合卡片底部') +
         cbRow('moveTimeRight', '「发布于…」移到卡片右下角', '把发布时间从正文左下方移到操作栏最右侧') +
         '<div class="zh-sec-title">操作栏按钮隐藏（可单独勾选）</div>' +
-        cbRow('actionHide.vote', '隐藏「赞同」按钮', '只隐藏赞同胶囊；评论、收起、时间仍保留') +
+        cbRow('actionHide.vote', '隐藏「赞同」按钮', '只隐藏赞同胶囊；其余按钮、收起、时间仍保留') +
         cbRow('actionHide.downvote', '隐藏「反对」按钮', '只隐藏反对（踩）按钮') +
+        cbRow('actionHide.comment', '隐藏「评论」按钮', '只隐藏评论入口；评论总数不再显示') +
         cbRow('actionHide.collect', '隐藏「收藏」按钮', '只隐藏收藏按钮') +
-        cbRow('actionHide.like', '隐藏「喜欢 / 点赞」按钮', '只隐藏喜欢（点赞）按钮；四项全勾即隐藏这组互动按钮，评论入口与收起不受影响') +
+        cbRow('actionHide.like', '隐藏「喜欢 / 点赞」按钮', '只隐藏喜欢（点赞）按钮') +
+        cbRow('actionHide.thank', '隐藏「感谢 / ✦ 闪光」按钮', '隐藏操作栏里带 ✦ 闪光图标的按钮（感谢 / AI 解读等，按文案与图标自动识别）') +
+        cbRow('actionHide.share', '隐藏「分享」按钮', '只隐藏分享按钮') +
+        cbRow('actionHide.more', '隐藏知乎自带「…」更多按钮', '隐藏知乎原生的省略号菜单（分享 / 举报 / 不感兴趣等入口）') +
+        cbRow('actionHide.moreMenu', '隐藏脚本「…」菜单按钮', '隐藏脚本添加的省略号按钮；隐藏后将无法从操作栏打开「不感兴趣 / 屏蔽作者」菜单') +
+        cbRow('actionHide.collapse', '隐藏「收起」按钮', '隐藏收起胶囊；仍可点击旁边空白处收起回答，不影响折叠功能') +
+        cbRow('actionHide.other', '隐藏其他未识别按钮', '兜底项：隐藏操作栏里以上未匹配到的按钮（如新版图标、额外功能入口）') +
         '<div class="zh-sec-title">操作栏按钮颜色</div>' +
         '<div class="zh-row"><span class="zh-row-main"><b>赞同按钮</b><i>赞同胶囊的主色（文字保持白色）</i></span><input type="color" data-path="actionColors.vote" value="' + esc(/^#[0-9a-f]{6}$/i.test((cfg.actionColors || {}).vote || '') ? cfg.actionColors.vote : '#007aff') + '" style="width:44px;height:28px;border:none;background:transparent;cursor:pointer;"></div>' +
         '<div class="zh-row"><span class="zh-row-main"><b>评论按钮</b><i>评论胶囊的图标与文字颜色（底色自动取同色浅底）</i></span><input type="color" data-path="actionColors.comment" value="' + esc(/^#[0-9a-f]{6}$/i.test((cfg.actionColors || {}).comment || '') ? cfg.actionColors.comment : '#6b7280') + '" style="width:44px;height:28px;border:none;background:transparent;cursor:pointer;"></div>' +
@@ -2937,7 +3001,7 @@
     var mask = document.createElement('div');
     mask.id = 'zh-panel-mask';
     mask.innerHTML = '<div id="zh-panel" role="dialog" aria-label="知乎清爽阅读设置">' +
-      '<div class="zh-panel-head"><div class="zh-panel-title">知乎清爽阅读 <small>v2.1.0 · 设置自动保存并立即生效</small></div><button type="button" class="zh-panel-close" data-action="closePanel" title="关闭 (Esc)">✕</button></div>' +
+      '<div class="zh-panel-head"><div class="zh-panel-title">知乎清爽阅读 <small>v2.2.0 · 设置自动保存并立即生效</small></div><button type="button" class="zh-panel-close" data-action="closePanel" title="关闭 (Esc)">✕</button></div>' +
       '<div class="zh-panel-body"><nav class="zh-tabs">' + TABS.map(function (t) {
         return '<button type="button" class="zh-tab" data-tab="' + t[0] + '">' + esc(t[1]) + '</button>';
       }).join('') + '</nav><div class="zh-content" id="zh-tab-content"></div></div></div>';
@@ -3092,7 +3156,7 @@
   }
 
   function exportObject() {
-    return { app: 'zhihu-reader', version: '2.1.0', exportedAt: new Date().toISOString(), config: cfg };
+    return { app: 'zhihu-reader', version: '2.2.0', exportedAt: new Date().toISOString(), config: cfg };
   }
   function doExport() {
     var ta = document.getElementById('zh-io-text');
@@ -3395,10 +3459,13 @@
     html.classList.toggle('zh-hide-reply', !!cfg.hideReplyBox);
     html.classList.toggle('zh-hide-comment-frame', !!cfg.hideCommentFrame);
     html.classList.toggle('zh-merge-comments', !!cfg.mergeComments);
-    html.classList.toggle('zh-act-hide-up', !!ah.vote);
-    html.classList.toggle('zh-act-hide-down', !!ah.downvote);
-    html.classList.toggle('zh-act-hide-collect', !!ah.collect);
-    html.classList.toggle('zh-act-hide-like', !!ah.like);
+    var ahDefs = [
+      ['vote', 'up'], ['downvote', 'down'], ['comment', 'comment'], ['collect', 'collect'],
+      ['like', 'like'], ['thank', 'thank'], ['share', 'share'], ['more', 'more'],
+      ['collapse', 'collapse'], ['other', 'other']
+    ];
+    ahDefs.forEach(function (d) { html.classList.toggle('zh-act-hide-' + d[1], !!ah[d[0]]); });
+    html.classList.toggle('zh-act-hide-more-menu', !!ah.moreMenu);
     if (!cfg.clickBlankCollapse) {
       $$('.zh-collapsed').forEach(function (el) { el.classList.remove('zh-collapsed'); });
     }
@@ -3450,6 +3517,6 @@
     openPanel: openPanel,
     process: processAll,
     bg: { sample: sampleImagePalette, handleFile: handleBgFile, clear: clearBgImage, resample: resampleBgImage, get data() { return bgImgData; } },
-    version: '2.1.0'
+    version: '2.2.0'
   };
 })();
