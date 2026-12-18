@@ -1,8 +1,8 @@
 // ==UserScript==
 // @name         知乎清爽阅读增强
 // @namespace    zhihu-reader.local
-// @version      2.2.0
-// @description  知乎清爽阅读：只留问答主体，隐藏左右侧栏与消息/私信；顶栏保留关注/推荐/热榜/搜索/头像；隐藏「分享此刻的想法」；5 类页面宽度（默认 1000px）、6 类字号、行高、图片/视频尺寸；护眼背景色；点击旁边空白收起回答和评论；评论不弹窗直接在下方展开（可隐藏回复输入框、隐藏评论区外框线、与回答无缝衔接成一体）；可单独隐藏操作栏各按钮：赞同/反对/评论/收藏/喜欢/感谢/AI 闪光/分享/更多/收起/其他；推荐页卡片美化 + 问答/文章/视频标签；标题/内容关键词、低赞、匿名/虚构/电子书/盐选屏蔽；不感兴趣按钮+记录+自动调接口；知乎/本地黑名单、标签选择、替换为*、导入导出合并；回答内链接直达；悬停浅蓝聚焦框；自定义背景图片（本地/链接、自动取色渐变、不透明度/遮罩/卡片透明度/模糊可调）。
+// @version      2.3.0
+// @description  知乎清爽阅读：只留问答主体，隐藏左右侧栏与消息/私信；顶栏保留关注/推荐/热榜/搜索/头像；隐藏「分享此刻的想法」；5 类页面宽度（默认 1000px）、6 类字号、行高、图片/视频尺寸；护眼背景色；点击旁边空白收起回答和评论；评论不弹窗直接在下方展开（可隐藏回复输入框、隐藏评论区外框线、与回答无缝衔接成一体）；可单独隐藏操作栏各按钮：赞同/反对/评论/收藏/喜欢/感谢/AI 闪光/分享/更多/收起/其他；推荐页卡片美化 + 问答/文章/视频标签；标题/内容关键词、低赞、匿名/虚构/电子书/盐选屏蔽；不感兴趣按钮+记录+自动调接口；知乎/本地黑名单、标签选择、替换为*、导入导出合并；回答内链接直达；悬停浅蓝聚焦框；自定义背景图片（本地/链接、自动取色渐变、不透明度/遮罩/卡片透明度/模糊可调）；顶栏配色与主体一致（跟随卡片/毛玻璃），并可调顶栏内容宽度、Logo/导航/搜索框/头像之间的间距。
 // @author       WorkBuddy
 // @match        *://www.zhihu.com/*
 // @match        *://zhuanlan.zhihu.com/*
@@ -36,6 +36,18 @@
     keepOnlyMainTabs: true,    // 顶栏只保留 关注/推荐/热榜
     hideSidebars: true,        // 隐藏右侧栏与页脚备案信息
     hideWriteArea: true,       // 隐藏「分享此刻的想法」
+    // 顶栏外观与间距（新版 LeanAppHeaderBar）
+    header: {
+      bg: 'card',              // card=跟随卡片（与主体一致） | glass=毛玻璃 | none=不修改
+      align: 'content',        // content=与正文同宽居中 | full=通栏
+      dist: 'center',          // center=整组居中（各项间距都生效） | right=Logo靠左、头像靠右
+      gapLogo: 28,             // 知乎图标 ↔ 导航（关注/推荐/热榜）
+      gapTabs: 22,             // 关注 / 推荐 / 热榜 之间的间距
+      gapSearch: 24,           // 导航 ↔ 搜索框
+      searchWidth: 360,        // 搜索框宽度
+      gapActions: 16,          // 搜索框 ↔ 头像/图标（居中时即实际间距；贴边时为最小间距）
+      padX: 20                 // 顶栏左右留白
+    },
     // 宽度
     widths: { home: 1000, question: 1000, search: 1000, collection: 1000, article: 1000 },
     // 主题
@@ -606,12 +618,18 @@
     html.classList.toggle('zh-theme', themed);
     html.classList.toggle('zh-dark', !!p.dark);
     html.classList.toggle('zh-bgimg', !!p.bgImage);
+    var hm = cfg.header || {};
+    var hdrMode = hm.bg || 'card';
+    html.classList.toggle('zh-hdr-theme', themed && hdrMode !== 'none');
     var vars = {
       '--zh-bg': p.bg, '--zh-card': p.card, '--zh-text': p.text, '--zh-text-2': p.text2,
       '--zh-border': p.border, '--zh-accent': p.accent, '--zh-input': p.input, '--zh-link': p.link,
       '--zh-bg-img': p.bgImage ? 'url("' + String(p.bgSrc).replace(/"/g, '%22').replace(/\\/g, '%5C').replace(/[\r\n]/g, '') + '")' : 'none',
       '--zh-bg-img-op': String(p.imgOpacity || 0),
-      '--zh-bg-blur': (p.blur || 0) + 'px'
+      '--zh-bg-blur': (p.blur || 0) + 'px',
+      // 顶栏背景：默认与卡片一致（与主体同色），毛玻璃则半透明 + 背景模糊
+      '--zh-hdr-bg': hdrMode === 'glass' ? rgbaStr(p.cardSolid || '#ffffff', 0.72) : (hdrMode === 'card' ? p.card : 'transparent'),
+      '--zh-hdr-filter': hdrMode === 'glass' ? 'blur(14px) saturate(1.12)' : 'none'
     };
     Object.keys(vars).forEach(function (k) { html.style.setProperty(k, vars[k]); });
 
@@ -774,6 +792,52 @@
         'html{overflow-y:scroll !important;}'
       ].join('\n'));
     }
+
+    /* ---- 顶栏：间距与内容范围（2026 新版 LeanAppHeaderBar） ---- */
+    (function () {
+      var hc = c.header || {};
+      var gapLogo = clampNum(hc.gapLogo, 0, 200, 28);
+      var gapTabs = clampNum(hc.gapTabs, 2, 80, 22);
+      var gapSearch = clampNum(hc.gapSearch, 0, 200, 24);
+      var searchW = clampNum(hc.searchWidth, 160, 900, 360);
+      var gapAct = clampNum(hc.gapActions, 0, 200, 16);
+      var padX = clampNum(hc.padX, 0, 120, 20);
+      var hdrMax = hc.align === 'full' ? '100%' : 'min(var(--zh-w, 1000px), 100%)';
+      var hdrCenter = hc.dist !== 'right';
+      var rows = ['header.zh-hdr-custom.zh-hdr-row', 'header.zh-hdr-custom .zh-hdr-row'];
+      function hd(child) { return rows.map(function (r) { return r + ' > ' + child; }).join(','); }
+      function hdTabs(inner) {
+        return rows.map(function (r) {
+          return [r + ' > .zh-hd-tabs' + inner, r + ' > .zh-hd-tabs .zh-hd-tabs-inner' + inner].join(',');
+        }).join(',');
+      }
+      var searchNested = rows.map(function (r) {
+        return [r + ' > .zh-hd-search form', r + ' > .zh-hd-search [class*="SearchBar"]', r + ' > .zh-hd-search [class*="searchBar"]'].join(',');
+      }).join(',');
+      css.push([
+        rows.join(',') + '{display:flex !important;align-items:center !important;justify-content:' + (hdrCenter ? 'center' : 'flex-start') + ' !important;column-gap:0 !important;width:100% !important;max-width:' + hdrMax + ' !important;margin-left:auto !important;margin-right:auto !important;padding-left:' + padX + 'px !important;padding-right:' + padX + 'px !important;box-sizing:border-box !important;background-color:transparent !important;}',
+        hd('.zh-hd-logo') + '{order:1 !important;flex:0 0 auto !important;margin:0 !important;padding:0 !important;}',
+        hd('.zh-hd-tabs') + '{order:2 !important;flex:0 0 auto !important;display:flex !important;align-items:center !important;margin:0 0 0 ' + gapLogo + 'px !important;padding:0 !important;}',
+        hdTabs('') + '{display:flex !important;align-items:center !important;gap:' + gapTabs + 'px !important;padding:0 !important;}',
+        hdTabs(' > *') + '{margin-left:0 !important;margin-right:0 !important;}',
+        hd('.zh-hd-search') + '{order:3 !important;flex:0 1 auto !important;width:' + searchW + 'px !important;max-width:' + searchW + 'px !important;min-width:140px !important;margin:0 0 0 ' + gapSearch + 'px !important;padding:0 !important;}',
+        searchNested + '{width:100% !important;max-width:100% !important;box-sizing:border-box !important;}',
+        hd('.zh-hd-actions') + '{order:4 !important;flex:0 0 auto !important;margin-top:0 !important;margin-bottom:0 !important;margin-right:0 !important;}',
+        hd('.zh-hd-actions.zh-hd-actions-first') + '{margin-left:' + (hdrCenter ? gapAct + 'px' : 'auto') + ' !important;padding-left:' + (hdrCenter ? '0' : gapAct + 'px') + ' !important;}',
+        hd('.zh-hd-actions:not(.zh-hd-actions-first)') + '{margin-left:' + gapAct + 'px !important;}'
+      ].join('\n'));
+    })();
+
+    /* ---- 顶栏皮肤：颜色与主体（卡片）一致 + 搜索框/导航配色 ---- */
+    css.push([
+      'html.zh-hdr-theme header.LeanAppHeaderBar,html.zh-hdr-theme header[class*="LeanAppHeader"],html.zh-hdr-theme header.zh-hdr{background:var(--zh-hdr-bg) !important;border-color:var(--zh-border) !important;color:var(--zh-text) !important;-webkit-backdrop-filter:var(--zh-hdr-filter);backdrop-filter:var(--zh-hdr-filter);}',
+      'html.zh-hdr-theme header.zh-hdr .zh-hdr-skin{background-color:transparent !important;}',
+      'html.zh-hdr-theme header.zh-hdr .zh-hd-tabs a,html.zh-hdr-theme header.zh-hdr .zh-hd-tabs button,html.zh-hdr-theme header.zh-hdr .zh-hd-actions a,html.zh-hdr-theme header.zh-hdr .zh-hd-actions button{color:var(--zh-text) !important;}',
+      'html.zh-hdr-theme header.zh-hdr .zh-hd-tabs a.is-active,html.zh-hdr-theme header.zh-hdr .zh-hd-tabs a.active,html.zh-hdr-theme header.zh-hdr .zh-hd-tabs a[aria-current],html.zh-hdr-theme header.zh-hdr .zh-hd-tabs button.is-active,html.zh-hdr-theme header.zh-hdr .zh-hd-tabs button[aria-current],html.zh-hdr-theme header.zh-hdr .zh-hd-tabs a:hover{color:var(--zh-accent) !important;}',
+      'html.zh-hdr-theme header.zh-hdr .zh-hd-search form,html.zh-hdr-theme header.zh-hdr .zh-hd-search [class*="SearchBar"],html.zh-hdr-theme header.zh-hdr .zh-hd-search [class*="searchBar"],html.zh-hdr-theme header.zh-hdr .zh-hd-search[class*="SearchBar"]{background:var(--zh-input) !important;border-color:var(--zh-border) !important;box-shadow:none !important;}',
+      'html.zh-hdr-theme header.zh-hdr .zh-hd-search input{background:transparent !important;color:var(--zh-text) !important;border-color:transparent !important;box-shadow:none !important;}',
+      'html.zh-hdr-theme header.zh-hdr .zh-hd-search input::placeholder{color:var(--zh-text-2) !important;}'
+    ].join('\n'));
 
     /* ---- 主题 / 背景色 ---- */
     css.push('html.zh-theme{background:' + p.bg + ' !important;color:' + p.text + ' !important;}');
@@ -1177,6 +1241,232 @@
     });
   }
 
+  /* ---- 新版顶栏：识别 Logo / 导航 / 搜索框 / 头像，为间距布局打标 ---- */
+  function hdrDirectChild(container, el) {
+    var cur = el;
+    while (cur && cur.parentElement && cur.parentElement !== container) cur = cur.parentElement;
+    return (cur && cur.parentElement === container) ? cur : null;
+  }
+
+  function hdrCommonAncestor(els, root) {
+    var list = [];
+    els.forEach(function (e) {
+      if (!e || (e !== root && !root.contains(e))) return;
+      if (list.some(function (x) { return x === e || x.contains(e); })) return;
+      list = list.filter(function (x) { return !e.contains(x); });
+      list.push(e);
+    });
+    if (!list.length) return null;
+    var chain = [];
+    for (var c = list[0]; c && c !== root; c = c.parentElement) chain.push(c);
+    var common = chain;
+    for (var i = 1; i < list.length && common.length; i++) {
+      var hit = -1;
+      for (var j = 0; j < common.length; j++) {
+        if (common[j] === list[i] || common[j].contains(list[i])) { hit = j; break; }
+      }
+      if (hit < 0) return root;
+      common = common.slice(hit);
+    }
+    return common.length ? common[0] : root;
+  }
+
+  function tagHeaderLayout() {
+    var headers = $$('header.LeanAppHeaderBar, header[class*="LeanAppHeader"]');
+    headers.forEach(function (header) {
+      if (header.closest('#zh-panel-mask')) return;
+      header.classList.add('zh-hdr');
+      $$('.zh-hdr-row, .zh-hdr-skin, .zh-hd-logo, .zh-hd-tabs, .zh-hd-tabs-inner, .zh-hd-search, .zh-hd-actions, .zh-hd-actions-first', header).forEach(function (n) {
+        n.classList.remove('zh-hdr-row', 'zh-hdr-skin', 'zh-hd-logo', 'zh-hd-tabs', 'zh-hd-tabs-inner', 'zh-hd-search', 'zh-hd-actions', 'zh-hd-actions-first');
+      });
+      header.classList.remove('zh-hdr-custom', 'zh-hdr-row', 'zh-hdr-skin');
+
+      // 搜索框
+      var input = header.querySelector('input[type="search"], input[placeholder*="搜索"], input[name="q"], form input[type="text"]');
+      var searchBase = input ? (input.closest('form, [class*="SearchBar"], [class*="searchBar"], [class*="SearchInput"]') || input.parentElement || input) : null;
+      if (!searchBase) {
+        var sbCands = $$('[class*="SearchBar"], [class*="searchBar"], form[action*="search"]', header).filter(function (el) {
+          try { return isVisible(el) && el.getBoundingClientRect().width > 80; } catch (e) { return false; }
+        });
+        if (sbCands.length) searchBase = sbCands[0];
+      }
+
+      // 导航：关注 / 推荐 / 热榜
+      var tabLinks = $$('a[href], button, [role="tab"]', header).filter(function (el) {
+        if (el.closest('form')) return false;
+        if (searchBase && (searchBase === el || searchBase.contains(el))) return false;
+        var txt = cleanLabel(el.textContent);
+        if (txt === '知乎' || /logo/i.test(String(el.className || ''))) return false;
+        if (/^(关注|推荐|热榜|首页)$/.test(txt)) return true;
+        if (el.tagName === 'A') {
+          var p = hrefPath(el);
+          if ((p === '/follow' || p === '/hot') && txt.length <= 6) return true;
+        }
+        return false;
+      });
+      if (tabLinks.length < 2) {
+        var extraTabs = [];
+        $$('a, button, [role="tab"], [role="link"], span, div', header).forEach(function (el) {
+          if (el.closest('form')) return;
+          if (searchBase && searchBase.contains(el)) return;
+          var txt = cleanLabel(el.textContent);
+          if (!/^(关注|推荐|热榜)$/.test(txt)) return;
+          if (el.children.length > 0 && !el.matches('a, button, [role="tab"], [role="link"]')) return;
+          var target = el.closest('a, button, [role="tab"], [role="link"]') || el;
+          if (target.closest('form') || !header.contains(target) || !isVisible(target)) return;
+          if (extraTabs.indexOf(target) < 0) extraTabs.push(target);
+        });
+        if (extraTabs.length >= 2) tabLinks = extraTabs;
+      }
+      var tabsRoot = tabLinks.length >= 2 ? hdrCommonAncestor(tabLinks, header) : null;
+      if (tabsRoot === header) tabsRoot = null;
+      if (tabsRoot && tabLinks.some(function (a) { return !tabsRoot.contains(a); })) tabsRoot = null;
+
+      // 知乎图标 / Logo
+      var logoCands = $$('a[href], [class*="logo"], [class*="Logo"], svg, img', header).filter(function (el) {
+        if (el.closest('form')) return false;
+        if (searchBase && searchBase.contains(el)) return false;
+        if (tabsRoot && tabsRoot.contains(el)) return false;
+        if (tabLinks.some(function (t) { return t === el || t.contains(el); })) return false;
+        var txt = cleanLabel(el.textContent);
+        if (txt.length > 6) return false;
+        var cls = String(el.className && el.className.baseVal != null ? el.className.baseVal : (el.className || ''));
+        var href = el.getAttribute('href') || '';
+        var isLogoish = txt === '知乎' || /logo|zhihu/i.test(cls) || (el.tagName === 'A' && /^(\/|https?:\/\/(www\.)?zhihu\.com\/?|\/\/www\.zhihu\.com\/?)$/.test(href));
+        if (!isLogoish) return false;
+        if ((el.tagName === 'IMG' || el.tagName === 'SVG') && !txt && !/logo|zhihu/i.test(cls)) return false;
+        try { if (!isVisible(el)) return false; } catch (e) { return false; }
+        return true;
+      });
+      var logoOuter = logoCands.filter(function (el) {
+        return !logoCands.some(function (o) { return o !== el && o.contains(el); });
+      });
+      logoOuter.sort(function (a, b) {
+        function score(el) {
+          var t = cleanLabel(el.textContent) === '知乎' ? 0 : 1;
+          var c = /logo/i.test(String(el.className || '')) ? 0 : 1;
+          return t + c;
+        }
+        return score(a) - score(b);
+      });
+      var logo = logoOuter[0] || null;
+      if (!logo) {
+        var zh = $$('a, div, span, h1', header).filter(function (el) {
+          if (cleanLabel(el.textContent) !== '知乎' || el.children.length > 1) return false;
+          if (el.closest('form')) return false;
+          if (tabsRoot && tabsRoot.contains(el)) return false;
+          try { return isVisible(el); } catch (e) { return false; }
+        });
+        logo = zh[0] || null;
+      }
+      // 兜底：按位置找「导航左边、完整落在导航左侧」的可见元素（适配纯 SVG / 图片 Logo）
+      if (!logo && tabsRoot) {
+        var tabsLeft = 1e9;
+        try { tabsLeft = tabsRoot.getBoundingClientRect().left; } catch (e) { }
+        var leftCands = $$('a, svg, img, div, span', header).filter(function (el) {
+          if (el.closest('form')) return false;
+          if (searchBase && (searchBase === el || searchBase.contains(el))) return false;
+          if (tabsRoot.contains(el)) return false;
+          if (el.children.length > 3) return false;
+          try {
+            var r = el.getBoundingClientRect();
+            return r.width >= 12 && r.height >= 12 && r.right <= tabsLeft + 2 && r.left < tabsLeft - 4;
+          } catch (e) { return false; }
+        });
+        if (leftCands.length) {
+          // 取最左、面积最大的外层元素（即 Logo 容器）
+          leftCands.sort(function (a, b) {
+            var ra = a.getBoundingClientRect(), rb = b.getBoundingClientRect();
+            return (ra.left - rb.left) || (rb.width * rb.height - ra.width * ra.height);
+          });
+          logo = leftCands[0];
+        }
+      }
+
+      var roles = { logo: logo, tabs: tabsRoot, search: searchBase };
+      var foundKeys = Object.keys(roles).filter(function (k) { return roles[k]; });
+      if (foundKeys.length < 2) return;
+      var rowEl = hdrCommonAncestor(foundKeys.map(function (k) { return roles[k]; }), header) || header;
+      if (!rowEl) return;
+
+      var slots = {};
+      function put(k, el) { if (el && !slots[k]) slots[k] = el; }
+      function assign(container, map, depth) {
+        var groups = [];
+        Object.keys(map).forEach(function (k) {
+          var el = map[k];
+          if (!el) return;
+          if (el === container) { put(k, container); return; }
+          var ch = hdrDirectChild(container, el);
+          if (!ch) { put(k, el); return; }
+          var g = groups.filter(function (x) { return x.el === ch; })[0];
+          if (!g) { g = { el: ch, keys: [] }; groups.push(g); }
+          g.keys.push(k);
+        });
+        groups.forEach(function (g) {
+          if (g.keys.length === 1) { put(g.keys[0], g.el); return; }
+          if (depth < 4) {
+            var sub = {};
+            g.keys.forEach(function (k) { sub[k] = map[k]; });
+            var before = Object.keys(slots).length;
+            assign(g.el, sub, depth + 1);
+            if (Object.keys(slots).length === before) g.keys.forEach(function (k) { put(k, g.el); });
+          } else {
+            g.keys.forEach(function (k) { put(k, g.el); });
+          }
+        });
+      }
+      assign(rowEl, roles, 0);
+
+      // 右侧图标 / 头像
+      var actionSlots = [];
+      var kids = Array.prototype.slice.call(rowEl.children || []);
+      var avCands = $$('a[href*="/people/"], a[href*="/org/"], [class*="Avatar"], [class*="avatar"], img[src*="zhimg.com"]', header).filter(function (el) {
+        if (el.closest('form')) return false;
+        if (searchBase && searchBase.contains(el)) return false;
+        if (tabsRoot && tabsRoot.contains(el)) return false;
+        if (logo && (logo === el || logo.contains(el))) return false;
+        try { return isVisible(el); } catch (e) { return false; }
+      });
+      var startIdx = -1;
+      if (avCands.length) {
+        var avatarSlot = hdrDirectChild(rowEl, avCands[avCands.length - 1]);
+        if (avatarSlot) startIdx = kids.indexOf(avatarSlot);
+      }
+      if (startIdx < 0) {
+        var lastSlot = null;
+        kids.forEach(function (k) {
+          if (k === slots.logo || k === slots.tabs || k === slots.search) lastSlot = k;
+        });
+        if (lastSlot) startIdx = kids.indexOf(lastSlot) + 1;
+      }
+      if (startIdx >= 0) {
+        for (var ai = startIdx; ai < kids.length; ai++) {
+          var kk = kids[ai];
+          if (!kk || /^(STYLE|SCRIPT|TEMPLATE|LINK)$/.test(kk.tagName)) continue;
+          if (kk === slots.logo || kk === slots.tabs || kk === slots.search) continue;
+          actionSlots.push(kk);
+        }
+      }
+
+      header.classList.add('zh-hdr-custom');
+      rowEl.classList.add('zh-hdr-row');
+      // 行容器本身及其到 header 之间的包裹层设为透明，避免内层白底盖住顶栏配色
+      rowEl.classList.add('zh-hdr-skin');
+      for (var sk = rowEl.parentElement; sk && sk !== header && header.contains(sk); sk = sk.parentElement) sk.classList.add('zh-hdr-skin');
+      if (slots.logo) slots.logo.classList.add('zh-hd-logo');
+      if (slots.tabs) {
+        slots.tabs.classList.add('zh-hd-tabs');
+        if (tabsRoot && tabsRoot !== slots.tabs && slots.tabs.contains(tabsRoot)) tabsRoot.classList.add('zh-hd-tabs-inner');
+      }
+      if (slots.search) slots.search.classList.add('zh-hd-search');
+      actionSlots.forEach(function (a, i) {
+        a.classList.add('zh-hd-actions');
+        if (i === 0) a.classList.add('zh-hd-actions-first');
+      });
+    });
+  }
+
   /* ---- 左侧导航 / 右侧栏 / 页脚备案 / 居中 ---- */
   var centeredEls = [];
 
@@ -1316,6 +1606,7 @@
     classifyAsides();
     tagTopIcons();
     filterTopTabs();
+    tagHeaderLayout();
     tagFooters();
     tagWriteArea();
     applyCentering();
@@ -2836,6 +3127,17 @@
         cbRow('keepOnlyMainTabs', '顶栏只保留 关注 / 推荐 / 热榜', '隐藏顶栏与导航里的 首页 / 专栏 / 圈子 / AI Works / 故事 / 创作中心 等入口') +
         cbRow('hideSidebars', '隐藏右侧栏与页脚备案信息', '右侧创作中心 / 作者卡片 / 推荐关注，以及底部或右侧的 ICP 备案页脚；正文按设定宽度居中') +
         cbRow('hideWriteArea', '隐藏「分享此刻的想法」框', '首页顶部的发布框') +
+        '<div class="zh-sec-title">顶栏配色与间距</div>' +
+        selRow('header.bg', '顶栏背景', [['card', '跟随卡片（与主体一致）'], ['glass', '毛玻璃半透明'], ['none', '不修改（知乎原样）']]) +
+        selRow('header.align', '顶栏内容范围', [['content', '与正文同宽居中'], ['full', '通栏（左右贴边）']]) +
+        selRow('header.dist', '顶栏排布方式', [['center', '整组居中（推荐）'], ['right', 'Logo靠左 · 头像靠右']]) +
+        rangeRow('header.gapLogo', '知乎图标 ↔ 导航间距', '知乎 Logo 与「关注 / 推荐 / 热榜」之间的距离', 0, 120, 1, 'px') +
+        rangeRow('header.gapTabs', '导航项间距', '关注 / 推荐 / 热榜 三个选项之间的间隔', 4, 60, 1, 'px') +
+        rangeRow('header.gapSearch', '导航 ↔ 搜索框间距', '热榜与搜索框之间的距离', 0, 120, 1, 'px') +
+        rangeRow('header.searchWidth', '搜索框宽度', '搜索框的总宽度；居中排布时越大，整组越宽', 200, 720, 4, 'px') +
+        rangeRow('header.gapActions', '搜索框 ↔ 头像间距', '整组居中时是实际间距；Logo靠左·头像靠右时是最小间距', 0, 160, 1, 'px') +
+        rangeRow('header.padX', '顶栏左右留白', '顶栏内容离窗口左右边缘的距离', 0, 100, 1, 'px') +
+        '<div class="zh-btn-row"><button type="button" class="zh-btn" data-action="resetHeader">恢复默认顶栏间距</button><span class="zh-hint">拖动滑块实时生效；顶栏颜色默认跟随卡片，和正文主体保持一致。</span></div>' +
         '<div class="zh-sec-title">页面宽度（px）</div>' +
         '<div class="zh-grid5">' +
         numRow('widths.home', '首页', 'px', 600, 3000) +
@@ -3001,7 +3303,7 @@
     var mask = document.createElement('div');
     mask.id = 'zh-panel-mask';
     mask.innerHTML = '<div id="zh-panel" role="dialog" aria-label="知乎清爽阅读设置">' +
-      '<div class="zh-panel-head"><div class="zh-panel-title">知乎清爽阅读 <small>v2.2.0 · 设置自动保存并立即生效</small></div><button type="button" class="zh-panel-close" data-action="closePanel" title="关闭 (Esc)">✕</button></div>' +
+      '<div class="zh-panel-head"><div class="zh-panel-title">知乎清爽阅读 <small>v2.3.0 · 设置自动保存并立即生效</small></div><button type="button" class="zh-panel-close" data-action="closePanel" title="关闭 (Esc)">✕</button></div>' +
       '<div class="zh-panel-body"><nav class="zh-tabs">' + TABS.map(function (t) {
         return '<button type="button" class="zh-tab" data-tab="' + t[0] + '">' + esc(t[1]) + '</button>';
       }).join('') + '</nav><div class="zh-content" id="zh-tab-content"></div></div></div>';
@@ -3077,6 +3379,11 @@
       if (action === 'resampleBg') { resampleBgImage(); return; }
       if (action === 'resetBgImage') {
         cfg.bgImage.opacity = 85; cfg.bgImage.overlay = 45; cfg.bgImage.cardOpacity = 92; cfg.bgImage.blur = 0; cfg.bgImage.sample = true;
+        saveConfig(); applyAll(); renderPanelTab('layout');
+        return;
+      }
+      if (action === 'resetHeader') {
+        cfg.header = clone(DEFAULT_CFG.header);
         saveConfig(); applyAll(); renderPanelTab('layout');
         return;
       }
@@ -3156,7 +3463,7 @@
   }
 
   function exportObject() {
-    return { app: 'zhihu-reader', version: '2.2.0', exportedAt: new Date().toISOString(), config: cfg };
+    return { app: 'zhihu-reader', version: '2.3.0', exportedAt: new Date().toISOString(), config: cfg };
   }
   function doExport() {
     var ta = document.getElementById('zh-io-text');
@@ -3517,6 +3824,6 @@
     openPanel: openPanel,
     process: processAll,
     bg: { sample: sampleImagePalette, handleFile: handleBgFile, clear: clearBgImage, resample: resampleBgImage, get data() { return bgImgData; } },
-    version: '2.2.0'
+    version: '2.3.0'
   };
 })();
